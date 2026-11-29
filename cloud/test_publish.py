@@ -38,7 +38,7 @@ def http(url, data=None, headers=None, method=None, timeout=120):
         return json.dumps({"data": {"posts": {"pageInfo": {"hasNextPage": False}, "edges": [{"node": {"dueAt": "2026-11-26T11:00:00.000Z", "channelId": "T"}}]}}}).encode()
 p.http = http
 p.yt_upload.token = lambda k: "tok"; p.yt_upload.existing = lambda h: (set(), {"2026-11-26T17:00"}); p.yt_upload.main = lambda a: ups.append(json.load(open(a[0])))
-p.now = lambda: at; os.environ["DATA"] = data; kvs["vid:9-x.mp4"] = b"x"
+p.now = lambda: at; p.time.sleep = lambda s: None; os.environ["DATA"] = data; kvs["vid:9-x.mp4"] = b"x"
 p.main()
 q = json.loads(kvs["vrefill:queue"]); r = json.load(open(data + "/jobs/140/published.json"))
 ok(r["slot"] == "2026-11-26T23:00:00.000Z", "skips Buffer 12:00 and YouTube 18:00, takes 00:00 Lagos")
@@ -50,6 +50,7 @@ ok("vid:9-x.mp4" not in kvs and json.load(open(data + "/jobs/143/published.json"
 job(150); p.yt_upload.main = lambda a: (_ for _ in ()).throw(SystemExit("yt failed")); 
 try: p.main(); ok(False, "should stop")
 except SystemExit: ok(not os.path.exists(data + "/jobs/150/published.json"), "a failed upload is not recorded as published")
+p.WROTE.clear()   # each real run is a fresh process
 # two ready at once + a slot held in the refill list
 p.yt_upload.main = lambda a: ups.append(json.load(open(a[0])))
 kvs["vrefill:queue"] = json.dumps([{"id": "z:tiktok", "platform": "tiktok", "when": "2026-11-27T05:00:00.000Z"}]).encode()

@@ -21,11 +21,14 @@ def buf(q, v=None):
 def kv(key, data=None, method=None):
     u = f"https://api.cloudflare.com/client/v4/accounts/{E_('CF_ACCOUNT')}/storage/kv/namespaces/{NS}/values/" + urllib.parse.quote(key, safe="")
     return http(u, data, {"Authorization": "Bearer " + E_("CF_TOKEN"), "Content-Type": "application/octet-stream"}, method or ("PUT" if data is not None else "GET"), 300)
+WROTE = {}   # 29 Nov: KV reads can be up to a minute stale; items this run wrote are always kept, so a stale read never drops them
 def refill_list():
-    try: return json.loads(kv("vrefill:queue"))
+    try: got = json.loads(kv("vrefill:queue"))
     except urllib.error.HTTPError as e:
-        if e.code == 404: return []
-        raise
+        if e.code != 404: raise
+        got = []
+    ids = {i["id"] for i in got}
+    return got + [i for k, i in WROTE.items() if k not in ids and parse(i["when"]) > now()]
 def channels():
     return {c["service"]: c["id"] for c in buf("query($i:ChannelsInput!){channels(input:$i){id service isDisconnected isLocked}}", {"i": {"organizationId": E_("BUFFER_ORG")}})["channels"] if not c["isDisconnected"] and not c["isLocked"]}
 def busy(ch, yt_slots):
@@ -86,8 +89,14 @@ def publish(d, slot, ch, video):
     else:
         q = [i for i in refill_list() if parse(i["when"]) > now() and i["id"] not in {x["id"] for x in items}]
         kv("vrefill:queue", json.dumps(sorted(q + items, key=lambda i: (i["when"], i["id"]))).encode())
-        back = {i["id"] for i in refill_list()}
-        if not {x["id"] for x in items} <= back: raise SystemExit("refill list read back is missing the new items")
+        for wait in (5, 15, 30, 45, 60):   # 29 Nov: the read back can be stale for up to a minute after the write (141 failed this way)
+            time.sleep(wait)
+            try: back = {i["id"] for i in json.loads(kv("vrefill:queue"))}
+            except urllib.error.HTTPError: back = set()
+            if {x["id"] for x in items} <= back: break
+            print("refill list not visible yet, retrying", n)
+        else: raise SystemExit("refill list read back is missing the new items after 2.5 minutes")
+        WROTE.update({x["id"]: x for x in items})
     yslot = max(slot, now() + dt.timedelta(minutes=32)) if TEST_MIN else slot   # yt_upload refuses a publish time under 30 min away
     job = {"file": video, "title": title, "description": desc, "tags": tags, "when": iso(yslot)}
     json.dump(job, open(d + "yt.json", "w")); yt_upload.main([d + "yt.json"])
