@@ -22,6 +22,7 @@ stock = sum(1 for d in jobs.values() if st(d).get("stage") in ("ready", "built")
 live = p(open(D + "/LIVE_SINCE").read().strip()) if os.path.exists(D + "/LIVE_SINCE") else now
 warm = now - live > dt.timedelta(hours=30)   # the first day has no stock yet; stock and writer alerts start after it
 day = sum(1 for s in future if now < p(s) <= now + dt.timedelta(hours=24))
+if warm and ahead < 3: say("ahead", f"Only {ahead} videos are booked ahead; Ayo's rule is at least 3 so one error never stops posting. {stock} are being made or fixed.", 12)
 if warm and day < 4: say("slots", f"Only {day} of the next 4 video slots (24 hours) have a video booked. {stock} videos are being made or fixed.", 12)
 recent = sorted((st(d).get("at", ""), st(d).get("stage")) for d in jobs.values() if st(d).get("stage") in ("failed",) or os.path.exists(d + "published.json"))[-3:]
 if len(recent) == 3 and all(x[1] == "failed" for x in recent): say("failrun", "The last 3 videos in a row were dropped. Something in the build or the review is broken; ask Claude to fix the Billionaire videos.", 24)
