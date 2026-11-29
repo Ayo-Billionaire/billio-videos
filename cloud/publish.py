@@ -4,7 +4,7 @@ directly with a publish time (yt_upload.py). Never posts now, never stacks a slo
 Env: DATA (data repo path), BUFFER_KEY, BUFFER_ORG, CF_ACCOUNT, CF_TOKEN, YT_KEY. --dry reads everything and changes nothing."""
 import datetime as dt, glob, json, os, sys, urllib.parse, urllib.request, urllib.error, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import yt_upload
-UTC, LAGOS = dt.timezone.utc, dt.timezone(dt.timedelta(hours=1)); LEAD = dt.timedelta(hours=2)
+UTC, LAGOS = dt.timezone.utc, dt.timezone(dt.timedelta(hours=1)); LEAD = dt.timedelta(minutes=40)   # 29 Nov: was 2 h, which left midnight empty; slots under 2 h away go straight to Buffer below
 NS = "0d1a574e1ba84c1b8d832bcff4ce7550"; MEDIA = "https://noqode-media.noqodepro.workers.dev/v/"
 E_ = os.environ.get; DRY = "--dry" in sys.argv
 TEST_MIN = int(E_("TEST_MIN") or 0)
@@ -77,14 +77,15 @@ def publish(d, slot, ch, video):
     base = {"schedulingType": "automatic", "mode": "customScheduled", "dueAt": iso(slot), "assets": [{"video": {"url": MEDIA + slug}}], "text": social}
     items = [{"id": slug[:-4] + ":tiktok", "platform": "tiktok", "when": iso(slot), "input": {**base, "channelId": ch["tiktok"]}},
              {"id": slug[:-4] + ":instagram", "platform": "instagram", "when": iso(slot), "input": {**base, "channelId": ch["instagram"], "metadata": {"instagram": {"type": "reel", "shouldShareToFeed": True}}}}]
-    if SLOT_AT:
+    direct = SLOT_AT or (not TEST_MIN and slot - now() < dt.timedelta(hours=2))   # the hourly refill Worker could miss a slot this close
+    if direct:
         for i in items:
             try: kv("vrefill:done:" + i["id"]); print("already posted", i["platform"]); continue
             except urllib.error.HTTPError as e:
                 if e.code != 404: raise
             c = buf("mutation($i:CreatePostInput!){createPost(input:$i){... on PostActionSuccess{post{id status dueAt}} ... on MutationError{message}}}", {"i": i["input"]})["createPost"]
             if not c.get("post"): raise SystemExit(i["platform"] + " Buffer refused: " + str(c.get("message")))
-            kv("vrefill:done:" + i["id"], json.dumps({"post": c["post"]["id"], "at": iso(now()), "slot": SLOT_AT}).encode())
+            kv("vrefill:done:" + i["id"], json.dumps({"post": c["post"]["id"], "at": iso(now()), "slot": iso(slot)}).encode())
             print("BUFFER", i["platform"], c["post"]["id"], c["post"]["status"], c["post"]["dueAt"])
     elif TEST_MIN:   # straight into Buffer (same mutation as the refill Worker), marked done so the Worker never repeats it
         for i in items:
