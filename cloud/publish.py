@@ -2,7 +2,7 @@
 TikTok + Instagram go into the cloud refill list (Worker billionaire-refill feeds Buffer, 10 per channel cap). YouTube is uploaded
 directly with a publish time (yt_upload.py). Never posts now, never stacks a slot, never posts the same job twice.
 Env: DATA (data repo path), BUFFER_KEY, BUFFER_ORG, CF_ACCOUNT, CF_TOKEN, YT_KEY. --dry reads everything and changes nothing."""
-import datetime as dt, glob, json, os, sys, urllib.parse, urllib.request
+import datetime as dt, glob, json, os, sys, urllib.parse, urllib.request, urllib.error, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import yt_upload
 UTC, LAGOS = dt.timezone.utc, dt.timezone(dt.timedelta(hours=1)); LEAD = dt.timedelta(hours=2)
 NS = "0d1a574e1ba84c1b8d832bcff4ce7550"; MEDIA = "https://noqode-media.noqodepro.workers.dev/v/"
@@ -60,7 +60,15 @@ def publish(d, slot, ch, video):
     slug = f"{n}-{c.get('slug', 'billio')}".lower(); slug = "".join(x for x in slug if x.isalnum() or x == "-")[:60] + ".mp4"
     if DRY: print("DRY", n, "->", slot.astimezone(LAGOS).strftime("%a %d %b %H:%M"), slug, len(social), "chars"); return None
     kv("vid:" + slug, open(video, "rb").read())
-    got = len(http(MEDIA + slug, timeout=180))
+    # 29 Nov: Cloudflare KV can answer 404 for up to a minute after a write (140 failed this way). Wait and retry.
+    got = -1
+    for wait in (0, 15, 30, 45, 60, 90):
+        time.sleep(wait)
+        try: got = len(http(MEDIA + slug, timeout=180)); break
+        except urllib.error.HTTPError as e:
+            if e.code != 404: raise
+            print("media not visible yet, retrying", n)
+    if got < 0: raise SystemExit(f"media URL still 404 after 4 minutes for {slug}")
     if got != os.path.getsize(video): raise SystemExit(f"media URL served {got} bytes, file is {os.path.getsize(video)}")
     base = {"schedulingType": "automatic", "mode": "customScheduled", "dueAt": iso(slot), "assets": [{"video": {"url": MEDIA + slug}}], "text": social}
     items = [{"id": slug[:-4] + ":tiktok", "platform": "tiktok", "when": iso(slot), "input": {**base, "channelId": ch["tiktok"]}},
