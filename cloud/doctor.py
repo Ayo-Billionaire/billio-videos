@@ -15,13 +15,13 @@ for d in sorted(glob.glob(D + "/jobs/*/")):
         back = "built" if rv.get("verdict") == "fix" and not rv.get("applied") and os.path.exists(d + "picks.json") and st.get("at") else "ready"
         if back == "built" and not glob.glob(d + "review*.json"): back = "ready"
         st.update(stage=back, retried=st.get("retried", 0) + 1, reason="", at=now); print(j, "retry after", why or "failure", "->", back)
-    elif stage == "built" and rv.get("verdict") == "fail" and rv.get("why") not in ("script", "offensive", "render") and (rv.get("art") or rv.get("picks") or rv.get("plan_colours")) and st.get("fixed", 0) < 3:
+    elif stage == "built" and rv.get("verdict") == "fail" and rv.get("why") not in ("script", "offensive", "render") and (rv.get("art") or rv.get("picks") or rv.get("plan_colours")) and st.get("fixed", 0) < 6:
         # 29 Nov: a picture problem is never a reason to drop a video. A fail that names fixes becomes one more fix round.
         rv.update(verdict="fix", round=st.get("fixed", 0) + 1, failed_as="fail"); json.dump(rv, open(d + "review.json", "w"), indent=1)
         print(j, "picture fail -> fix round", rv["round"]); continue
     elif stage == "built" and rv.get("verdict") == "fail":
         st.update(stage="failed", reason="review: fail", at=now, retried=1); print(j, "review fail -> failed")
-    elif stage == "built" and rv.get("verdict") == "fix" and (rv.get("round", 1) > 3 or rv.get("applied")):
+    elif stage == "built" and rv.get("verdict") == "fix" and (rv.get("round", 1) > 6 or rv.get("applied")):
         st.update(stage="failed", reason="review: more fixes than allowed", at=now, retried=1); print(j, "fix after the last round -> failed")
     else: continue
     json.dump(st, open(f, "w"), indent=1)

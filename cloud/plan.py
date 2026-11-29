@@ -7,5 +7,5 @@ for d in sorted(glob.glob(D + "/jobs/*/")):
     j = os.path.basename(d.rstrip("/"))
     st = json.load(open(d + "state.json")) if os.path.exists(d + "state.json") else {}
     rv = json.load(open(d + "review.json")) if os.path.exists(d + "review.json") else {}
-    if st.get("stage") == "ready" or (st.get("stage") == "built" and rv.get("verdict") == "fix" and rv.get("round", 1) <= 3 and rv.get("applied") != True):
+    if st.get("stage") == "ready" or (st.get("stage") == "built" and rv.get("verdict") == "fix" and rv.get("round", 1) <= 6 and rv.get("applied") != True):
         print(j); break
