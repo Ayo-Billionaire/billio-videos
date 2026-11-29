@@ -14,9 +14,17 @@ for j, d in jobs.items():
     s = st(d)
     if s.get("stage") == "failed": say("failed:" + j, f"Video job {j} failed to build ({s.get('reason') or 'see the GitHub run'}). It was dropped, nothing was posted.", 24 * 365)
 future = [json.load(open(f))["slot"] for f in glob.glob(D + "/jobs/*/published.json")]
-ahead = sum(1 for s in future if p(s) > now); stock = sum(1 for d in jobs.values() if st(d).get("stage") in ("ready", "built") and not os.path.exists(d + "published.json"))
+ahead = sum(1 for s in future if p(s) > now)
+rvw = lambda d: json.load(open(d + "review.json")) if os.path.exists(d + "review.json") else {}
+# 29 Nov: a built video whose review is a final fail can never post; counting it as stock hid an empty queue for a day
+dead = lambda d: rvw(d).get("verdict") == "fail" and rvw(d).get("why") in ("script", "offensive", "render")
+stock = sum(1 for d in jobs.values() if st(d).get("stage") in ("ready", "built") and not os.path.exists(d + "published.json") and not dead(d))
 live = p(open(D + "/LIVE_SINCE").read().strip()) if os.path.exists(D + "/LIVE_SINCE") else now
 warm = now - live > dt.timedelta(hours=30)   # the first day has no stock yet; stock and writer alerts start after it
+day = sum(1 for s in future if now < p(s) <= now + dt.timedelta(hours=24))
+if warm and day < 4: say("slots", f"Only {day} of the next 4 video slots (24 hours) have a video booked. {stock} videos are being made or fixed.", 12)
+recent = sorted((st(d).get("at", ""), st(d).get("stage")) for d in jobs.values() if st(d).get("stage") in ("failed",) or os.path.exists(d + "published.json"))[-3:]
+if len(recent) == 3 and all(x[1] == "failed" for x in recent): say("failrun", "The last 3 videos in a row were dropped. Something in the build or the review is broken; ask Claude to fix the Billionaire videos.", 24)
 if warm and ahead + stock < 8: say("stock", f"Only {ahead} videos are scheduled ahead and {stock} are being made. Less than two days of videos left.")
 newest = max([p(st(d)["created"]) for d in jobs.values() if st(d).get("created")] or [now - dt.timedelta(days=99)])
 if warm and now - newest > dt.timedelta(hours=36): say("writer", "The script writer has not added a video for over 36 hours. Check the Claude routine 'Billionaire video writer'.")

@@ -4,7 +4,18 @@ D, j, what = sys.argv[1:4]; d = f"{D}/jobs/{j}/"; now = dt.datetime.now(dt.timez
 st = json.load(open(d + "state.json")) if os.path.exists(d + "state.json") else {}
 if what == "fixapply":
     rv = json.load(open(d + "review.json")); art = json.load(open(d + "art.json")) if os.path.exists(d + "art.json") else {}
-    for k, v in rv.get("art", {}).items(): art.setdefault(k, {}).update(v)
+    # 29 Nov: the old cover fix [235, 392, 520, 520] put the picture's top at the big word's top (380), so the word stayed
+    # covered and every video failed its last round. "safe" (and the old box) now means the band ABOVE the small words:
+    # card y 18 to 318, while the small words start at y 340 or lower and the big word below them. At most 10 pictures
+    # may be made small (the iNQ check needs the median picture to fill 45 % of the card); extra ones are skipped and noted.
+    SAFE, OLD = [45, 18, 900, 300], [235, 392, 520, 520]
+    small = lambda a: isinstance(a.get("art"), list) and a["art"][2] * a["art"][3] < 0.45 * 990 * 912
+    for k, v in rv.get("art", {}).items():
+        v = {"art": SAFE} if v == "safe" else dict(v)
+        if v.get("art") in ("safe", OLD): v["art"] = SAFE
+        if "art" in v and not small(art.get(k, {})) and sum(1 for a in art.values() if small(a)) >= 10:
+            rv.setdefault("skipped", []).append(k); v.pop("art")
+        art.setdefault(k, {}).update(v)
     json.dump(art, open(d + "art.json", "w"))
     if rv.get("picks"): pk = json.load(open(d + "picks.json")); cat = json.load(open(os.path.dirname(os.path.dirname(d.rstrip("/"))) + "/pool/catalog.json")); pk.update({k: v for k, v in rv["picks"].items() if v in cat and 0 < cat[v].get("bytes", 0) <= 1_900_000}); json.dump(pk, open(d + "picks.json", "w"))   # a swap over the 2 MB build limit is skipped, the old picture stays
     if rv.get("plan_colours"):
