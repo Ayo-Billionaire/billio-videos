@@ -108,7 +108,7 @@ def publish(d, slot, ch, video):
             print("refill list not visible yet, retrying", n)
         else: raise SystemExit("refill list read back is missing the new items after 2.5 minutes")
         WROTE.update({x["id"]: x for x in items})
-    yslot = max(slot, now() + dt.timedelta(minutes=32)) if TEST_MIN else slot   # yt_upload refuses a publish time under 30 min away
+    yslot = max(slot, now() + dt.timedelta(minutes=32)) if (TEST_MIN or SLOT_AT) else slot   # yt_upload refuses a publish time under 30 min away
     job = {"file": video, "title": title, "description": desc, "tags": tags, "when": iso(yslot)}
     json.dump(job, open(d + "yt.json", "w")); yt_upload.main([d + "yt.json"])
     rec = {"slot": iso(slot), "slug": slug, "at": iso(now())}; json.dump(rec, open(d + "published.json", "w"), indent=1); return rec
