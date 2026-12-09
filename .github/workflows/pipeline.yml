@@ -65,5 +65,5 @@ jobs:
         run: bash cloud/publish.sh
       - name: alerts
         if: always()
-        env: {BREVO_KEY: "${{ secrets.BREVO_KEY }}", ALERT_FROM: "${{ secrets.ALERT_FROM }}", ALERT_TO: "${{ secrets.ALERT_TO }}", RUN_FAILED: "${{ (steps.pub.outcome == 'failure' || needs.build.result == 'failure') && '1' || '0' }}"}
+        env: {BREVO_KEY: "${{ secrets.BREVO_KEY }}", ALERT_FROM: "${{ secrets.ALERT_FROM }}", ALERT_TO: "${{ secrets.ALERT_TO }}", PUB_FAILED: "${{ steps.pub.outcome == 'failure' && '1' || '0' }}", BUILD_FAILED: "${{ needs.build.result == 'failure' && '1' || '0' }}", JOB: "${{ needs.plan.outputs.job }}"}
         run: cd data && git pull -q --rebase origin main; cd .. && python cloud/alerts.py data && bash cloud/commit.sh "alerts"

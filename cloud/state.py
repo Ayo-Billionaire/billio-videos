@@ -17,7 +17,19 @@ if what == "fixapply":
             rv.setdefault("skipped", []).append(k); v.pop("art")
         art.setdefault(k, {}).update(v)
     json.dump(art, open(d + "art.json", "w"))
-    if rv.get("picks"): pk = json.load(open(d + "picks.json")); cat = json.load(open(os.path.dirname(os.path.dirname(d.rstrip("/"))) + "/pool/catalog.json")); pk.update({k: v for k, v in rv["picks"].items() if v in cat and 0 < cat[v].get("bytes", 0) <= 1_900_000}); json.dump(pk, open(d + "picks.json", "w"))   # a swap over the 2 MB build limit is skipped, the old picture stays
+    if rv.get("picks"):
+        pk = json.load(open(d + "picks.json")); cat = json.load(open(os.path.dirname(os.path.dirname(d.rstrip("/"))) + "/pool/catalog.json"))
+        me = open(d + "number.txt").read().strip() if os.path.exists(d + "number.txt") else j
+        # 9 Dec (Ayo "ok"): reviewer swaps kept picking pictures other videos already used, so 193, 195, 202 and 203 went over
+        # extract.py's limit of 4 reused pictures and were dropped. Such a swap is now skipped (old picture stays, noted in
+        # review.json "skipped_reused"), like a swap over the 2 MB build limit; the next review round can name an unused one.
+        other = lambda i: i in cat and any(u != me for u in cat[i].get("used", []))
+        for k, v in rv["picks"].items():
+            if v not in cat or not (0 < cat[v].get("bytes", 0) <= 1_900_000): continue   # a swap over the 2 MB build limit is skipped
+            if other(v) and not other(pk.get(k)) and sum(1 for i in pk.values() if other(i)) >= 4:
+                rv.setdefault("skipped_reused", []).append(k); continue
+            pk[k] = v
+        json.dump(pk, open(d + "picks.json", "w"))
     if rv.get("plan_colours"):
         pf = d + "plan.final.json"
         if os.path.exists(pf):
