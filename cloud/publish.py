@@ -3,7 +3,7 @@ TikTok + Instagram go into the cloud refill list (Worker billionaire-refill feed
 directly with a publish time (yt_upload.py). Never posts now, never stacks a slot, never posts the same job twice.
 Env: DATA (data repo path), BUFFER_KEY, BUFFER_ORG, CF_ACCOUNT, CF_TOKEN, YT_KEY. --dry reads everything and changes nothing."""
 import datetime as dt, glob, json, os, sys, urllib.parse, urllib.request, urllib.error, time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import yt_upload
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import yt_upload, niche
 UTC, LAGOS = dt.timezone.utc, dt.timezone(dt.timedelta(hours=1)); LEAD = dt.timedelta(minutes=40)   # 29 Nov: was 2 h, which left midnight empty; slots under 2 h away go straight to Buffer below
 NS = "0d1a574e1ba84c1b8d832bcff4ce7550"; MEDIA = "https://noqode-media.noqodepro.workers.dev/v/"
 E_ = os.environ.get; DRY = "--dry" in sys.argv
@@ -57,7 +57,9 @@ def ready(data):
     for d in sorted(glob.glob(data + "/jobs/*/")):
         st = json.load(open(d + "state.json")) if os.path.exists(d + "state.json") else {}
         rv = json.load(open(d + "review.json")) if os.path.exists(d + "review.json") else {}
-        if st.get("stage") == "built" and rv.get("verdict") == "pass" and not os.path.exists(d + "published.json"): out.append(d)
+        if st.get("stage") == "built" and rv.get("verdict") == "pass" and not os.path.exists(d + "published.json"):
+            if not niche.ok(d)[0]: print(os.path.basename(d.rstrip("/")), "not booked:", niche.ok(d)[1]); continue   # 14 Dec: last line of defence
+            out.append(d)
     return out
 def publish(d, slot, ch, video):
     n = open(d + "number.txt").read().strip(); c = json.load(open(d + "caption.json")); social, title, desc, tags = captions(c)
