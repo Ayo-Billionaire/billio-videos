@@ -35,8 +35,8 @@ if len(recent) == 3 and all(x[1] == "failed" for x in recent): say("failrun", "T
 if warm and ahead + stock < 8: say("stock", f"Only {ahead} videos are scheduled ahead and {stock} are being made. Less than two days of videos left.")
 newest = max([p(st(d)["created"]) for d in jobs.values() if st(d).get("created")] or [now - dt.timedelta(days=99)])
 if warm and now - newest > dt.timedelta(hours=36): say("writer", "The script writer has not added a video for over 36 hours. Check the Claude routine 'Billionaire video writer'.")
-cat = json.load(open(D + "/pool/catalog.json")); free = sum(1 for c in cat.values() if not c["used"])
-if free < 300: say("pictures", f"Only {free} unused pictures left. The weekly picture job should add more; check the 'pictures' GitHub job.", 24 * 3)
+cat = json.load(open(D + "/pool/catalog.json")); free = sum(1 for c in cat.values() if not [u for u in c["used"] if str(u).isdigit() and int(u) > max([int(x) for v in cat.values() for x in v["used"] if str(x).isdigit()] or [0]) - 20])
+if free < 300: say("pictures", f"Only {free} pictures free to reuse left. The weekly picture job should add more; check the 'pictures' GitHub job.", 24 * 3)
 kd = D + "/writer/keywords-date.txt"; ks = D + "/writer/keywords-status.txt"
 if os.path.exists(kd):
     age = (now.date() - dt.date.fromisoformat(open(kd).read().strip())).days

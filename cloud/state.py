@@ -23,10 +23,12 @@ if what == "fixapply":
         # 9 Dec (Ayo "ok"): reviewer swaps kept picking pictures other videos already used, so 193, 195, 202 and 203 went over
         # extract.py's limit of 4 reused pictures and were dropped. Such a swap is now skipped (old picture stays, noted in
         # review.json "skipped_reused"), like a swap over the 2 MB build limit; the next review round can name an unused one.
-        other = lambda i: i in cat and any(u != me for u in cat[i].get("used", []))
+        # 15 Dec (Ayo: reuse like iNQ): only a picture used by one of the 20 videos either side is refused, like extract.py
+        near = lambda u: str(u) != str(me) and str(u).isdigit() and str(me).isdigit() and abs(int(u) - int(me)) < 20
+        other = lambda i: i in cat and any(near(u) for u in cat[i].get("used", []))
         for k, v in rv["picks"].items():
             if v not in cat or not (0 < cat[v].get("bytes", 0) <= 1_900_000): continue   # a swap over the 2 MB build limit is skipped
-            if other(v) and not other(pk.get(k)) and sum(1 for i in pk.values() if other(i)) >= 4:
+            if other(v) or v in pk.values():
                 rv.setdefault("skipped_reused", []).append(k); continue
             pk[k] = v
         json.dump(pk, open(d + "picks.json", "w"))
