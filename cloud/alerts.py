@@ -33,8 +33,11 @@ if warm and day < 2: say("slots", f"Only {day} of the next 2 video slots (12 hou
 recent = sorted((st(d).get("at", ""), st(d).get("stage")) for d in jobs.values() if st(d).get("stage") in ("failed",) or os.path.exists(d + "published.json"))[-3:]
 if len(recent) == 3 and all(x[1] == "failed" for x in recent): say("failrun", "The last 3 videos in a row were dropped. Something in the build or the review is broken; ask Claude to fix the Billionaire videos.", 24)
 if warm and ahead + stock < 8: say("stock", f"Only {ahead} videos are scheduled ahead and {stock} are being made. Less than two days of videos left.")
+# 15 Dec (Ayo: posting stopped a day before anyone acted): say how long the videos last, early, while there is time to fix it.
+cover_h = (ahead + stock) * 6
+if warm and cover_h < 96: say("cover", f"POSTING STOPS IN ABOUT {cover_h} HOURS: {ahead} videos booked, {stock} built or being made, target 24. The writer or the build is not keeping up; ask Claude to fix the Billionaire videos now.", 6)
 newest = max([p(st(d)["created"]) for d in jobs.values() if st(d).get("created")] or [now - dt.timedelta(days=99)])
-if warm and now - newest > dt.timedelta(hours=36): say("writer", "The script writer has not added a video for over 36 hours. Check the Claude routine 'Billionaire video writer'.")
+if warm and now - newest > dt.timedelta(hours=13) and ahead + stock < 24: say("writer", "The script writer added no video in its last 2 runs while the stock is short. Check the Claude routine 'Billionaire video writer'.")
 cat = json.load(open(D + "/pool/catalog.json")); free = sum(1 for c in cat.values() if not [u for u in c["used"] if str(u).isdigit() and int(u) > max([int(x) for v in cat.values() for x in v["used"] if str(x).isdigit()] or [0]) - 20])
 if free < 300: say("pictures", f"Only {free} pictures free to reuse left. The weekly picture job should add more; check the 'pictures' GitHub job.", 24 * 3)
 kd = D + "/writer/keywords-date.txt"; ks = D + "/writer/keywords-status.txt"
@@ -49,7 +52,7 @@ dropped = js.get("stage") == "failed" and bool(js.get("at")) and now - p(js["at"
 if E("PUB_FAILED") == "1" or (E("BUILD_FAILED") == "1" and not dropped) or (E("RUN_FAILED") == "1" and E("PUB_FAILED") is None):
     say("run", "The hourly video pipeline failed. Look at the latest 'pipeline' run on GitHub (billio-videos).", 6)
 if msgs and not os.path.exists(D + "/STOP"):
-    body = {"sender": {"email": E("ALERT_FROM"), "name": "Billionaire videos"}, "to": [{"email": E("ALERT_TO")}], "subject": "Billionaire videos: " + ("1 problem" if len(msgs) == 1 else f"{len(msgs)} problems"), "textContent": "\n\n".join(f"{n+1}. {m}" for n, m in enumerate(msgs)) + "\n\nTo stop everything, ask Claude to add the STOP file to billio-data."}
+    body = {"sender": {"email": E("ALERT_FROM"), "name": "Billionaire videos"}, "to": [{"email": E("ALERT_TO")}], "subject": ("URGENT " if any(m.startswith("POSTING STOPS") for m in msgs) else "") + "Billionaire videos: " + ("1 problem" if len(msgs) == 1 else f"{len(msgs)} problems"), "textContent": "\n\n".join(f"{n+1}. {m}" for n, m in enumerate(msgs)) + "\n\nTo stop everything, ask Claude to add the STOP file to billio-data."}
     if os.environ.get("SANDBOX") == "1": body["headers"] = {"X-Sib-Sandbox": "drop"}
     r = urllib.request.urlopen(urllib.request.Request("https://api.brevo.com/v3/smtp/email", json.dumps(body).encode(), {"api-key": E("BREVO_KEY"), "content-type": "application/json", "accept": "application/json"}), timeout=60)
     print("alert sent", r.status, len(msgs))

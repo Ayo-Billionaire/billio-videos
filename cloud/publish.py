@@ -8,6 +8,7 @@ UTC, LAGOS = dt.timezone.utc, dt.timezone(dt.timedelta(hours=1)); LEAD = dt.time
 NS = "0d1a574e1ba84c1b8d832bcff4ce7550"; MEDIA = "https://noqode-media.noqodepro.workers.dev/v/"
 E_ = os.environ.get; DRY = "--dry" in sys.argv
 TEST_MIN = int(E_("TEST_MIN") or 0)
+BOOK_AHEAD = 12   # 15 Dec: slots booked ahead (3 days); the rest of the passed videos are the reserve
 SLOT_AT = E_("SLOT_AT") or ""   # 29 Nov: hand rescue of an empty slot: force this slot, TikTok + IG straight into Buffer as scheduled posts   # hand-started test: post the first passed video this many minutes from now
 def now(): return dt.datetime.now(UTC)
 def parse(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(UTC).replace(second=0, microsecond=0)
@@ -138,7 +139,13 @@ def main():
     if not {"tiktok", "instagram"} <= set(ch): raise SystemExit("TikTok or Instagram missing or locked in Buffer")
     h = {"Authorization": "Bearer " + yt_upload.token(json.loads(E_("YT_KEY")))}; titles, ys = yt_upload.existing(h)
     taken = busy(ch, {parse(s + ":00Z") for s in ys})
-    for d in todo[:1 if (TEST_MIN or SLOT_AT) else 4]:
+    # 15 Dec (Ayo: "do what is best so this doesnt happen again"): book at most 3 days (12 slots) ahead. Every other passed
+    # video waits unbooked as the RESERVE, so a pulled or failed video's slot is refilled from it on the next hourly run,
+    # and pulling a batch never empties the calendar again (14 Dec: 9 of 10 pulled, nothing left, posting stopped).
+    ahead = sum(1 for f in glob.glob(data + "/jobs/*/published.json") if parse(json.load(open(f))["slot"]) > now())
+    room = 1 if (TEST_MIN or SLOT_AT) else max(0, min(4, BOOK_AHEAD - ahead))
+    print("booked ahead", ahead, "reserve waiting", max(0, len(todo) - room))
+    for d in todo[:room]:
         video = d + "result/test.mp4"
         if not os.path.exists(video): print("no video file for", d); continue
         slot = parse(SLOT_AT) if SLOT_AT else (now() + dt.timedelta(minutes=TEST_MIN)).replace(second=0, microsecond=0) if TEST_MIN else next_slot(taken, now())
