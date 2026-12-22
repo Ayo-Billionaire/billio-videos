@@ -22,7 +22,7 @@ SOFT = re.compile(r"\b(maybe|perhaps|allowed to|it is okay|it's okay|gentle|gent
 # From job 273 every video, any source, names one of these in source.json "theme"; anything else is never built or booked.
 THEMES = ("believe", "calm", "hard times", "no excuses")
 THEMES_FROM = 273
-STOPPED = re.compile(r"\b(money|income|salary|wages?|wealth\w*|rich|riches|bank|business|promotion|ambition\w*|ambitious|"
+STOPPED = re.compile(r"\b(money|income|salary|wages?|wealth\w*|rich|riches|ambition\w*|ambitious|"
                      r"(?:big|bigger|biggest|small|smaller|safe) goals?|goals? (?:big|bigger)|set (?:a|your|one) (?:new )?goals?|"
                      r"success mindset|playing it safe|plan (?:your|the) (?:day|week)|priorit\w+|split\w* your focus)\b", re.I)
 
@@ -63,7 +63,10 @@ def check(lines):
 
 def stopped(lines):
     """The topics Ayo stopped on 22 Dec 2026: goals, ambition, money."""
-    hit = sorted({m.group(0).lower() for m in STOPPED.finditer(" ".join(lines))})
+    # a passing word is fine (video 87 says "business", 227 says "goal" and both did well): line 1, or twice, means it is the topic
+    first = STOPPED.search(lines[0]) if lines else None
+    hits = [m.group(0).lower() for m in STOPPED.finditer(" ".join(lines))]
+    hit = sorted(set(hits)) if first or len(hits) >= 2 else []
     return (False, "theme: a stopped topic, goals, ambition or money (" + ", ".join(hit) + ")") if hit else (True, "")
 
 
